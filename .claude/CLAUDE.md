@@ -113,7 +113,7 @@ Tabela de todos os resources v3. Usar como referência ao gerar novos resources 
 | `Notarial::Document` | `documents` | `/envelopes/:id/documents` | list (via Envelope), retrieve, create, update, delete | nested; `content_base64`/`content_url`/`template`/`duplicate` mutuamente exclusivos |
 | `Notarial::Signer` | `signers` | `/envelopes/:id/signers` | list (via Envelope), create, delete | **sem update** — `except: [:update]` |
 | `Notarial::Requirement` | `requirements` | `/envelopes/:id/requirements` | list (via Envelope/Document/Signer), retrieve, create, delete | **sem update** — API não expõe PATCH; `create`/`delete` só em envelope `draft` |
-| `Notarial::BulkRequirement` | `bulk_requirements` | `/envelopes/:id/bulk_requirements` | create (block API com `atomic:operations`) | resposta `atomic:results`; sempre checar `response.success?` |
+| `Notarial::BulkRequirement` | `bulk_requirements` | `/envelopes/:id/bulk_requirements` | create (block API com `atomic:operations`) | aceita draft e running; resposta `atomic:results`; sempre checar `response.success?` |
 | `Notarial::SignatureWatcher` | `signature_watchers` | `/envelopes/:id/signature_watchers` | list (via Envelope), retrieve, create, delete | nested |
 | `Resources::Webhook` | `webhooks` | `/webhooks` | list, retrieve, create, update, delete | filtros: `status` |
 | `Resources::User` | `users` | `/users` | list, retrieve, create + `me` | **sem update/delete** — `only: %i[index show create]` |
@@ -133,7 +133,7 @@ Tabela de todos os resources v3. Usar como referência ao gerar novos resources 
 Regras da API que devem ser respeitadas na geração de resources:
 
 - **Membership#update** — usa `PUT /memberships/:id`, não `PATCH`; sobrescrever método na classe para trocar verbo HTTP
-- **Requirement** — `create`/`delete` só funcionam com envelope em status `draft`; em `running` a API retorna 422
+- **Requirement** — `create`/`delete` do endpoint individual só funcionam com envelope em status `draft`; em `running` use `BulkRequirement.create` (também aceita draft). Para `action: rubricate`, `positions` é exclusivo de `pages` e `rubric_field`; os itens usam `page` como texto e `position: [x, y]` com coordenadas de 0 a 1.
 - **Signer** — sem `update`; API não expõe `PATCH /signers/:id`; declarar `except: [:update]` e `raise NotImplementedError`
 - **Requirement** — sem `update`; API não expõe `PATCH /requirements/:id`; idem
 - **Event** — sem `retrieve`/`update`/`delete`/`reload`; API só tem `GET` (list) e `POST` (create)

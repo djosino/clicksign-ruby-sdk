@@ -340,7 +340,11 @@ Signer.notify(signer.id, envelope_id: envelope.id, message: 'Lembrete de assinat
 
 ### 4. Requisitos (requirements)
 
-Cada requisito associa um signatário a um documento com uma ação (`agree`, `provide_evidence`, `rubricate`). O envelope precisa estar em **draft** para criar ou remover requisitos.
+Cada requisito associa um signatário a um documento com uma ação (`agree`, `provide_evidence`, `rubricate`). A criação e a remoção pelo endpoint individual exigem um envelope em **draft**. Para criar ou remover requisitos de um envelope já ativado (**running**), utilize o endpoint `bulk_requirements`, que também aceita envelopes em draft.
+
+Para uma rubrica por coordenadas, use `action: 'rubricate'` e `kind: 'initials'` (iniciais) ou `kind: 'manuscript'` (assinatura manuscrita). Cada item de `positions` tem a página como texto, a partir de `"1"`, e duas coordenadas proporcionais `[x, y]` entre 0 e 1. Use apenas uma forma de posicionamento por requisito: `positions` (coordenadas), `pages` (páginas em área padrão) ou `rubric_field` (ancoragem de modelo). Não combine esses atributos no mesmo requisito. Para o mesmo signatário e documento, crie no máximo um requisito por `kind` e reúna nele todas as posições desse tipo.
+
+Consulte o [tutorial de campos posicionados](https://developers.clicksign.com/docs/tutorial-de-uso-1) e as [regras de validação](https://developers.clicksign.com/docs/regras-erros-e-dúvidas) da API.
 
 #### 4.1 Endpoint padrão
 
@@ -369,24 +373,47 @@ Requirement.create(
   auth: 'email',
   relationships: rels
 )
+```
 
-# Rubrica em todas as páginas
+Escolha apenas uma das três formas de rubrica abaixo para o mesmo signatário, documento e `kind`. As chamadas são alternativas, não etapas consecutivas.
+
+**Em todas as páginas:**
+
+```ruby
 Requirement.create(
   envelope_id: envelope.id,
   action: 'rubricate',
   pages: 'all',
   relationships: rels
 )
+```
 
-# Rubrica em campo específico do documento
+**Em uma tag de ancoragem do modelo:**
+
+```ruby
 Requirement.create(
   envelope_id: envelope.id,
   action: 'rubricate',
   rubric_field: 'campo_rubrica_1',
   relationships: rels
 )
+```
 
-# Consultar
+**Por coordenadas:**
+
+```ruby
+Requirement.create(
+  envelope_id: envelope.id,
+  action: 'rubricate',
+  kind: 'initials',
+  positions: [{ page: '1', position: [0.85, 0.90] }],
+  relationships: rels
+)
+```
+
+Consulta e remoção:
+
+```ruby
 Requirement.retrieve(agree.id, envelope_id: envelope.id)
 Envelope.list_requirements(envelope.id, 'signer.key': signer.id)
 Requirement.list_for_document(document.id)
@@ -398,7 +425,7 @@ agree.delete
 
 #### 4.2 Operações em lote (bulk)
 
-`POST /envelopes/:envelope_id/bulk_requirements` — várias operações em uma requisição (`atomic:operations` → `atomic:results`). Indicado quando você monta o setup completo de uma vez.
+`POST /envelopes/:envelope_id/bulk_requirements` — várias operações em uma requisição (`atomic:operations` → `atomic:results`). Indicado para montar o setup completo de uma vez ou trocar uma rubrica em um envelope em draft ou running.
 
 ```ruby
 BulkRequirement = Clicksign::Resources::Notarial::BulkRequirement
@@ -433,8 +460,8 @@ end
 
 | Abordagem | Endpoint | Quando usar |
 |-----------|----------|-------------|
-| **4.1 Padrão** | `/requirements` | Criar/alterar requisitos um a um, fluxos incrementais |
-| **4.2 Bulk** | `/bulk_requirements` | Várias ações na mesma chamada; tratar sucesso/falha por slot |
+| **4.1 Padrão** | `/requirements` | Criar/remover requisitos um a um em draft |
+| **4.2 Bulk** | `/bulk_requirements` | Criar/remover vários requisitos em draft ou running; tratar sucesso/falha por slot |
 
 ### 5. Ativar o envelope
 
@@ -602,7 +629,7 @@ novo = User.create(
 Membership.create(role: 'admin', user_id: novo.id)
 ```
 
-Criação de envelope em lote (job assíncrono):
+Criação de envelope em lote (job assíncrono), com uma rubrica por coordenadas em um PDF. O requisito pertence ao signatário e ao documento criados na mesma chamada, sem `relationships`:
 
 ```ruby
 EnvelopeBulkCreation = Clicksign::Resources::EnvelopeBulkCreation
@@ -610,14 +637,22 @@ EnvelopeBulkCreation = Clicksign::Resources::EnvelopeBulkCreation
 job = EnvelopeBulkCreation.create(
   envelope: { name: 'Contrato Lote', locale: 'pt-BR', auto_close: true },
   document: {
-    filename: 'contrato.docx',
-    content_base64: 'data:application/msword;base64,...'
+    filename: 'contrato.pdf',
+    content_base64: "data:application/pdf;base64,#{[File.binread('contrato.pdf')].pack('m0')}"
   },
   signers: [
     {
       name: 'Carlos',
       email: 'carlos@example.com',
-      requirements: [{ action: 'agree', role: 'sign', auth: 'email' }]
+      requirements: [
+        { action: 'agree', role: 'sign' },
+        { action: 'provide_evidence', auth: 'email' },
+        {
+          action: 'rubricate',
+          kind: 'initials',
+          positions: [{ page: '1', position: [0.85, 0.90] }]
+        }
+      ]
     }
   ]
 )
@@ -625,6 +660,8 @@ job = EnvelopeBulkCreation.create(
 puts job.job_id      # UUID do job enfileirado
 puts job.enqueued_at # timestamp de enfileiramento
 ```
+
+A resposta confirma o enfileiramento, não a criação imediata. Após o processamento, a API cria o envelope já em running; consulte o envelope e seus requisitos para confirmar a rubrica.
 
 Controle de acesso em pasta:
 
