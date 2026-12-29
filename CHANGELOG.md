@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.1.11] — 2026-12-29
+
+### Changed
+
+- README: a gem passa a ser descrita como cliente **não oficial** da API v3 da Clicksign (#5)
+- README: requisitos em envelopes `running` devem usar `bulk_requirements`; o endpoint individual exige `draft` (#12)
+- README: exemplo de `EnvelopeBulkCreation` agora usa PDF e inclui rubrica por coordenadas (#12)
+
+### Added
+
+- README: guia de rubrica posicionada com `positions` e `kind` (`initials` ou `manuscript`), exclusivo em relação a `pages` e `rubric_field` (#12)
+
+---
+
+## [0.1.10] — 2026-07-24
+
+### Changed
+
+- `gemspec`: autor alterado para Danilo Josino e descrição marcada como SDK não oficial
+
+---
+
+## [0.1.9] — 2026-07-24
+
+### Fixed
+
+- Documentação de retries: `max_retries` padrão é `3`, e `BulkOperationsClient` também retenta erros 429 e 5xx (`docs/`)
+
+---
+
 ## [0.1.8] — 2026-06-01
 
 ### Added
