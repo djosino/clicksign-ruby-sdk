@@ -1,15 +1,20 @@
 {
   "permissions": {
     "allow": [
-      "Bash(bundle:*)",
-      "Bash(gem:*)",
-      "Bash(rspec:*)",
-      "Bash(rubocop:*)",
-      "Bash(git:*)",
-      "Bash(mkdir:*)",
-      "Bash(find:*)",
-      "Bash(grep:*)",
-      "Read(~/**)"
+      "Bash(bundle install)",
+      "Bash(bundle exec rspec:*)",
+      "Bash(bundle exec rubocop:*)",
+      "Bash(just test)",
+      "Bash(just format)",
+      "Bash(just format-check)",
+      "Bash(gem build clicksign-ruby-sdk.gemspec)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)"
+    ],
+    "deny": [
+      "Bash(gem push:*)"
     ]
   },
   "hooks": {
