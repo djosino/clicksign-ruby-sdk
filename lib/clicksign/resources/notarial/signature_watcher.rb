@@ -7,14 +7,15 @@ module Clicksign
         self.resource_type = 'signature_watchers'
 
         def self.retrieve(id, envelope_id:)
-          raw    = client.get("/envelopes/#{envelope_id}/signature_watchers/#{id}")
+          path   = "/envelopes/#{PathSegment.encode(envelope_id)}/signature_watchers"
+          raw    = client.get("#{path}/#{PathSegment.encode(id)}")
           parsed = JsonApi::Parser.parse(raw)
           build_instance(parsed[:data].first, parent_id: envelope_id)
         end
 
         def self.create(envelope_id:, **attributes)
           raw = client.post(
-            "/envelopes/#{envelope_id}/signature_watchers",
+            "/envelopes/#{PathSegment.encode(envelope_id)}/signature_watchers",
             body: JsonApi::Serializer.dump(type: resource_type, attributes: attributes),
           )
           parsed = JsonApi::Parser.parse(raw)
@@ -28,7 +29,7 @@ module Clicksign
               'envelope_id is required for SignatureWatcher operations'
           end
 
-          "/envelopes/#{eid}/signature_watchers"
+          "/envelopes/#{PathSegment.encode(eid)}/signature_watchers"
         end
 
         def update(**)

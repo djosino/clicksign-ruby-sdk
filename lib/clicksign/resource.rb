@@ -101,7 +101,7 @@ module Clicksign
       end
 
       def retrieve(id)
-        raw    = client.get("#{endpoint}/#{id}")
+        raw    = client.get("#{endpoint}/#{PathSegment.encode(id)}")
         parsed = JsonApi::Parser.parse(raw)
         build_instance(parsed[:data].first)
       end
@@ -161,7 +161,8 @@ module Clicksign
       end
 
       def nested_list(parent_id, nested_type:, as: self, params: {})
-        raw    = client.get("#{endpoint}/#{parent_id}/#{nested_type}", params: params)
+        path   = "#{endpoint}/#{PathSegment.encode(parent_id)}/#{nested_type}"
+        raw    = client.get(path, params: params)
         parsed = JsonApi::Parser.parse(raw)
         parsed[:data].map { |item| as.send(:build_instance, item, parent_id: parent_id) }
       end
@@ -257,7 +258,7 @@ module Clicksign
 
     def update(**attributes)
       raw = self.class.client.patch(
-        "#{base_path}/#{@id}",
+        "#{base_path}/#{PathSegment.encode(@id)}",
         body: JsonApi::Serializer.dump(
           type: self.class.resource_type, id: @id, attributes: attributes,
         ),
@@ -271,12 +272,12 @@ module Clicksign
     end
 
     def delete
-      self.class.client.delete("#{base_path}/#{@id}")
+      self.class.client.delete("#{base_path}/#{PathSegment.encode(@id)}")
       nil
     end
 
     def reload
-      raw    = self.class.client.get("#{base_path}/#{@id}")
+      raw    = self.class.client.get("#{base_path}/#{PathSegment.encode(@id)}")
       parsed = JsonApi::Parser.parse(raw)
       data   = parsed[:data].first
       raise NotFoundError, 'API returned null data' if data.nil?

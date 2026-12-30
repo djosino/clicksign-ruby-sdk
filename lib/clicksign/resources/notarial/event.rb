@@ -11,8 +11,9 @@ module Clicksign
         CUSTOM_KINDS = %w[token_email token_sms].freeze
 
         def self.create(envelope_id:, document_id:, **attributes)
+          path = "/envelopes/#{PathSegment.encode(envelope_id)}/documents"
           raw = client.post(
-            "/envelopes/#{envelope_id}/documents/#{document_id}/events",
+            "#{path}/#{PathSegment.encode(document_id)}/events",
             body: JsonApi::Serializer.dump(type: resource_type, attributes: attributes),
           )
           parsed = JsonApi::Parser.parse(raw)

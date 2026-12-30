@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Changed
+
+- **Quebra de comportamento:** `POST` e `PATCH` só são repetidos automaticamente em 429 ou quando a conexão não chega a ser aberta. Timeout de leitura ou escrita e 5xx passam a ser levantados na primeira falha, inclusive em `BulkRequirement`
+- **Quebra de comportamento:** id vazio, `nil`, `.` ou `..` levanta `ArgumentError` antes da requisição
+- `BulkRequirement` dentro de `Services#use` usa as credenciais, a URL, os timeouts e o `max_retries` do service (o padrão do service é `0`)
+
+### Fixed
+
+- `BulkRequirement` respeita `Services#use`
+- IDs são codificados ao montar o path
+- `inspect` e `pp` de `Configuration`, `Client`, `BulkOperationsClient` e `Services` não exibem a `api_key`
+- Documentação de retry alinhada ao comportamento real, incluindo o padrão `3` de `max_retries`
+
+### Added
+
+- `Client#bulk_operations_client`
+
+---
+
 ## [0.1.11] — 2026-12-29
 
 ### Changed

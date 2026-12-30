@@ -7,6 +7,7 @@ require 'json'
 module Clicksign
   class Client
     include RequestInstrumentation
+    include RedactedInspect
 
     HEADERS = {
       'Content-Type' => 'application/vnd.api+json',
@@ -56,6 +57,18 @@ module Clicksign
       execute_with_retry(request, uri)
     end
 
+    # Bulk counterpart of this client: same token, URL, timeouts and retries.
+    def bulk_operations_client
+      @bulk_operations_client ||= JsonApi::BulkOperationsClient.new(
+        api_key: @api_key,
+        base_url: @base_url,
+        open_timeout: @open_timeout,
+        read_timeout: @read_timeout,
+        write_timeout: @write_timeout,
+        max_retries: @max_retries,
+      )
+    end
+
     private
 
     def headers
@@ -75,7 +88,7 @@ module Clicksign
         execute_once(request, uri, attempt: attempts)
       rescue Clicksign::TimeoutError, Clicksign::RateLimitError,
              Clicksign::ServerError => e
-        raise unless e.retryable? && attempts <= @max_retries
+        raise unless attempts <= @max_retries && RetryPolicy.safe?(request, e)
 
         delay = RetryBackoff.retry_delay(attempts, e.response_headers)
         publish_retry(request, uri, attempts, e, delay)

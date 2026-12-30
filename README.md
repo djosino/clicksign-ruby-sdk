@@ -77,7 +77,7 @@ Clicksign.configure do |c|
   c.open_timeout  = 2       # segundos (padrão)
   c.read_timeout  = 10
   c.write_timeout = 10
-  c.max_retries   = 0       # retentativas automáticas (ver seção abaixo)
+  c.max_retries   = 3       # padrão; 0 desliga (ver seção abaixo)
 end
 ```
 
@@ -89,7 +89,7 @@ end
 | `open_timeout` | `2` | Timeout de conexão (s) |
 | `read_timeout` | `10` | Timeout de leitura (s) |
 | `write_timeout` | `10` | Timeout de escrita (s) |
-| `max_retries` | `0` | Retentativas em erros transitórios |
+| `max_retries` | `3` | Retentativas em erros transitórios (em `Services`, o padrão é `0`) |
 
 A API usa o header `Authorization: <seu-token>` **sem** o prefixo `Bearer`.
 
@@ -184,11 +184,18 @@ Configuráveis globalmente (`Clicksign.configure`), por `Services` ou diretament
 
 ### Retry automático
 
-Com `max_retries > 0`, o client reexecuta a requisição em erros **transitórios**:
+Com `max_retries > 0`, o client reexecuta a requisição em erros **transitórios**, desde que repetir seja seguro:
 
-- `Clicksign::TimeoutError`
-- `Clicksign::RateLimitError`
-- `Clicksign::ServerError` (5xx)
+| Falha | `GET`, `PUT`, `DELETE` | `POST`, `PATCH` |
+|-------|------------------------|-----------------|
+| 429 (`Clicksign::RateLimitError`) | repete | repete |
+| Conexão não aberta (timeout de conexão ou recusada) | repete | repete |
+| Timeout de leitura ou escrita (`Clicksign::TimeoutError`) | repete | **não repete** |
+| 5xx (`Clicksign::ServerError`) | repete | **não repete** |
+
+Depois de um timeout de leitura ou de um 5xx, a API pode já ter aplicado um `POST` ou `PATCH` (criar envelope, enviar notificação, `bulk_requirements`). Antes de repetir por conta própria, consulte o estado do recurso. `e.retryable?` indica que a falha é transitória, não que repetir a escrita é seguro.
+
+Além de `max_retries`, o `Net::HTTP` do Ruby reenvia uma vez `GET`, `PUT` e `DELETE` em algumas falhas de rede, como timeout de leitura.
 
 Backoff exponencial com **full jitter**: espera aleatória uniforme em `[0, teto)` onde o teto cresce como `0.5s × 2^(tentativa-1)` (0,5s → 1s → 2s…) com cap de **30s**. O zero é possível — o jitter distribui a espera para evitar thundering herd. Após esgotar as retentativas, a exceção original é relançada.
 
@@ -200,7 +207,7 @@ Clicksign.configure do |c|
 end
 ```
 
-Operações em lote (`BulkRequirement`) usam o mesmo `max_retries` e os mesmos hooks de instrumentação via `Clicksign.bulk_operations_client` (retry automático só em timeout).
+Operações em lote (`BulkRequirement`) são `POST`: seguem a coluna correspondente, com o mesmo `max_retries` e os mesmos hooks de instrumentação. Dentro de `Services#use`, usam o token, a URL, os timeouts e o `max_retries` do service; fora dele, a config global.
 
 ### Instrumentação
 
@@ -791,6 +798,7 @@ Estrutura relevante:
 ```
 lib/clicksign/
   retry_backoff.rb       # Exponential backoff com full jitter
+  retry_policy.rb        # O que pode ser repetido automaticamente
   client.rb              # HTTP (GET, POST, PATCH, DELETE), retry, timeouts
   services.rb            # Cliente por contexto (multi-conta via #use)
   configuration.rb       # Config global, environment, timeouts, retry

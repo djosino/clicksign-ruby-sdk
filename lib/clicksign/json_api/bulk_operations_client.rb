@@ -8,6 +8,7 @@ module Clicksign
   module JsonApi
     class BulkOperationsClient
       include RequestInstrumentation
+      include RedactedInspect
 
       HEADERS = {
         'Content-Type' => 'application/vnd.api+json',
@@ -45,7 +46,7 @@ module Clicksign
           execute_once(request, uri, attempt: attempts)
         rescue Clicksign::TimeoutError, Clicksign::RateLimitError,
                Clicksign::ServerError => e
-          raise unless e.retryable? && attempts <= @max_retries
+          raise unless attempts <= @max_retries && RetryPolicy.safe?(request, e)
 
           delay = RetryBackoff.delay(attempts)
           publish_retry(request, uri, attempts, e, delay)

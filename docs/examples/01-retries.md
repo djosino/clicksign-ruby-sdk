@@ -39,17 +39,20 @@ tenant_service.use do
 end
 ```
 
-> **Nota:** `BulkRequirement` usa `Clicksign.bulk_operations_client`, criado a partir da **config global** (`Clicksign.configure`). Em apps multi-tenant, defina `max_retries` no initializer global ou execute bulk jobs com a mesma política de retry para todos os tenants. Hooks `:request`/`:retry`/`:error` funcionam no bulk. Ver [Vários clientes](04-multi-client.md).
+> **Nota:** dentro de `use`, `BulkRequirement` usa o token, os timeouts e o `max_retries` do service. Ver [Vários clientes](04-multi-client.md).
 
 ---
 
 ## O que é retentado automaticamente
 
-| Erro | `Client` (resources) | `BulkOperationsClient` (`BulkRequirement`) |
-|------|----------------------|--------------------------------------------|
-| Timeout / conexão (`TimeoutError`) | Sim | Sim |
+Vale para `Client` (resources) e `BulkOperationsClient` (`BulkRequirement`, que é um `POST`):
+
+| Falha | `GET`, `PUT`, `DELETE` | `POST`, `PATCH` |
+|-------|------------------------|-----------------|
 | HTTP 429 (`RateLimitError`) | Sim | Sim |
-| HTTP 5xx (`ServerError`) | Sim | Sim |
+| Conexão não aberta (timeout de conexão ou recusada) | Sim | Sim |
+| Timeout de leitura ou escrita (`TimeoutError`) | Sim | Não |
+| HTTP 5xx (`ServerError`) | Sim | Não |
 | 401, 403, 404, 422 | Não | Não |
 
 Total de tentativas HTTP = **1 + `max_retries`** (a primeira falha conta como tentativa 1).
@@ -97,7 +100,7 @@ end
 
 - **422 / 400** — corrigir payload (envelope em `draft` para requirements, campos obrigatórios, etc.).
 - **401 / 403** — token ou ambiente (`:sandbox` vs `:production`) incorreto.
-- **POST sem idempotência** na sua aplicação — retries podem duplicar efeitos colaterais se a API não for idempotente para aquele endpoint.
+- **Escritas reenfileiradas pela sua aplicação** — a gem não repete `POST`/`PATCH` após timeout de leitura ou 5xx. Se o seu job repetir, consulte antes se a operação já foi aplicada.
 
 ---
 

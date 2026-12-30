@@ -12,6 +12,7 @@
 - HTTP client (requests, headers, auth, retry, instrumentation): `lib/clicksign/client.rb`
 - Instrumentation shared module (publish_event, request_context): `lib/clicksign/request_instrumentation.rb`
 - Retry backoff with full jitter: `lib/clicksign/retry_backoff.rb`
+- Retry safety rules per HTTP verb: `lib/clicksign/retry_policy.rb`
 - Base resource class (CRUD, QueryProxy, method_missing, pagination): `lib/clicksign/resource.rb`
 - Error handling (HTTP status → exception): `lib/clicksign/error_handler.rb`
 - Errors hierarchy (retryable?, status_code, rate_limit_*): `lib/clicksign/errors.rb`
@@ -79,7 +80,9 @@ Clicksign.on_error   { |e| }  # e: { method:, path:, status:, error:, duration_m
 - `ErrorHandler.extract_message` guarda `unless body.is_a?(Hash)` — API pode retornar array JSON
 - `raise TimeoutError, e.message, e.backtrace` — preserva backtrace da exceção de rede original
 - `nested_create` foi removido do `Resource` base por ser código morto — não recriar
-- `BulkOperationsClient` retenta `TimeoutError`, `RateLimitError` e `ServerError` — alinhado com `Client.rb`
+- `RetryPolicy` vale para `Client` e `BulkOperationsClient`: `POST`/`PATCH` só repetem em 429 ou conexão não aberta; nunca ampliar sem avaliar duplicação
+- IDs no path passam por `PathSegment.encode` (rejeita vazio, `.` e `..`)
+- Objeto novo que guarde `api_key` inclui `RedactedInspect`
 - `Resource.include` com Module → `super`; com String/Symbol → `with_includes`; mistura → `ArgumentError`
 - `infer_resource_type` tem guard `return 'resources' if name.nil?` — classes anônimas sem `resource_type` explícito
 - `fetch_auto_pages` usa `links['next']` quando presente — evita requests extras desnecessários; `links: {}` (sem chave `next`) também para; `per=0` não cria loop infinito (guard `per.positive?` em `more_pages?`)
@@ -141,7 +144,7 @@ Regras da API que devem ser respeitadas na geração de resources:
 - **TemplateField** — só `list`; `only: %i[index]`; sem create/update/delete
 - **Folder** — sem `update`/`delete`; `only: %i[index create show]`; auto-referencial (pasta pai = relacionamento `folder` has_one)
 - **AccessControlList** — rota singular (`jsonapi_resource`, não `jsonapi_resources`); `DELETE` envia relacionamentos no body, não ID na URL
-- **BulkRequirement** — não usa thread-local do `Services#use`; usa `Clicksign.bulk_operations_client` global memoizado
+- **BulkRequirement** — respeita `Services#use` (`Client#bulk_operations_client`); fora do bloco usa `Clicksign.bulk_operations_client`
 - **Webhook (HMAC)** — `verify_signature!` valida `Content-HMAC` header com `sha256=<hex>`; usar `request.raw_post`, nunca body re-serializado
 - **Authorization header** — `Authorization: <token>` sem prefixo `Bearer`; token de sandbox ≠ token de produção
 - **Namespace de rota ≠ namespace Ruby** — `AutoSignature::Term` tem `resource_type = 'auto_signature_terms'` e `endpoint = '/auto_signature/terms'`; idem `AcceptanceTerm::Whatsapp`

@@ -304,7 +304,7 @@ RSpec.describe 'BulkOperationsClient instrumentation integration' do
     allow(retrying).to receive(:sleep)
 
     stub_request(:post, bulk_url)
-      .to_raise(Net::ReadTimeout)
+      .to_raise(Net::OpenTimeout)
       .to_return(status: 200, body: success_body, headers: json_headers)
 
     retries = []

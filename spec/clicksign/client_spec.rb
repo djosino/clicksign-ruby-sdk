@@ -229,6 +229,64 @@ RSpec.describe Clicksign::Client do
       expect(WebMock).to have_requested(:post, url).times(1)
     end
 
+    %i[post patch].each do |verb|
+      context "with #{verb.upcase}" do
+        def perform(verb)
+          retrying_client.public_send(verb, path, body: {})
+        end
+
+        {
+          'a read timeout' => Net::ReadTimeout,
+          'a write timeout' => Net::WriteTimeout,
+        }.each do |label, exception|
+          it "does not retry #{label}" do
+            stub_request(verb, url).to_raise(exception)
+
+            expect { perform(verb) }.to raise_error(Clicksign::TimeoutError)
+            expect(WebMock).to have_requested(verb, url).once
+          end
+        end
+
+        it 'does not retry a 500' do
+          stub_request(verb, url)
+            .to_return(status: 500, body: error_body, headers: json_headers)
+
+          expect { perform(verb) }.to raise_error(Clicksign::ServerError)
+          expect(WebMock).to have_requested(verb, url).once
+        end
+
+        it 'retries a 429' do
+          stub_request(verb, url)
+            .to_return({ status: 429 }, { status: 204 })
+
+          perform(verb)
+
+          expect(WebMock).to have_requested(verb, url).twice
+        end
+
+        [Net::OpenTimeout, Errno::ECONNREFUSED].each do |exception|
+          it "retries #{exception} since nothing was sent" do
+            stub_request(verb, url).to_raise(exception).to_return(status: 204)
+
+            perform(verb)
+
+            expect(WebMock).to have_requested(verb, url).twice
+          end
+        end
+      end
+    end
+
+    %i[put delete].each do |verb|
+      it "keeps retrying #{verb.upcase} on a 500" do
+        stub_request(verb, url).to_return({ status: 500 }, { status: 204 })
+
+        args = verb == :put ? { body: {} } : {}
+        retrying_client.public_send(verb, path, **args)
+
+        expect(WebMock).to have_requested(verb, url).twice
+      end
+    end
+
     it 'sleeps with jittered exponential backoff between retries' do
       stub_request(:get, url)
         .to_return(
