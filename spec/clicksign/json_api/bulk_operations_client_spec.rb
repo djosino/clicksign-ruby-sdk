@@ -205,10 +205,10 @@ RSpec.describe Clicksign::JsonApi::BulkOperationsClient do
         .to raise_error(Clicksign::TimeoutError)
     end
 
-    it 'retries on timeout and succeeds on subsequent attempt' do
+    it 'retries when the connection cannot be opened' do
       success_body = { 'atomic:results' => [{ 'data' => {} }] }
       stub_request(:post, url)
-        .to_raise(Net::ReadTimeout)
+        .to_raise(Net::OpenTimeout)
         .to_return(status: 200, body: success_body.to_json,
           headers: { 'Content-Type' => 'application/json' })
 
@@ -217,31 +217,20 @@ RSpec.describe Clicksign::JsonApi::BulkOperationsClient do
       expect(WebMock).to have_requested(:post, url).twice
     end
 
-    it 'retries on ServerError (500)' do
-      error_body   = { 'errors' => [{ 'detail' => 'server error' }] }.to_json
-      success_body = { 'atomic:results' => [{ 'data' => {} }] }
+    it 'does not retry a read timeout' do
+      stub_request(:post, url).to_raise(Net::ReadTimeout)
 
-      stub_request(:post, url)
-        .to_return(status: 500, body: error_body,
-          headers: { 'Content-Type' => 'application/json' })
-        .to_return(status: 200, body: success_body.to_json,
-          headers: { 'Content-Type' => 'application/json' })
-
-      result = retrying_client.post(path, body: body)
-      expect(result).to eq(success_body)
-      expect(WebMock).to have_requested(:post, url).twice
+      expect { retrying_client.post(path, body: body) }
+        .to raise_error(Clicksign::TimeoutError)
+      expect(WebMock).to have_requested(:post, url).once
     end
 
-    it 'raises ServerError after exhausting max_retries on 500' do
-      error_body = { 'errors' => [{ 'detail' => 'server error' }] }.to_json
-
-      stub_request(:post, url)
-        .to_return(status: 500, body: error_body,
-          headers: { 'Content-Type' => 'application/json' })
+    it 'does not retry a ServerError (500)' do
+      stub_request(:post, url).to_return(status: 500)
 
       expect { retrying_client.post(path, body: body) }
         .to raise_error(Clicksign::ServerError)
-      expect(WebMock).to have_requested(:post, url).times(3)
+      expect(WebMock).to have_requested(:post, url).once
     end
 
     it 'retries on RateLimitError (429)' do
@@ -260,14 +249,14 @@ RSpec.describe Clicksign::JsonApi::BulkOperationsClient do
     end
 
     it 'raises after exhausting max_retries' do
-      stub_request(:post, url).to_raise(Net::ReadTimeout)
+      stub_request(:post, url).to_raise(Net::OpenTimeout)
       expect { retrying_client.post(path, body: body) }
         .to raise_error(Clicksign::TimeoutError)
       expect(WebMock).to have_requested(:post, url).times(3)
     end
 
     it 'sleeps with jittered exponential backoff between retries' do
-      stub_request(:post, url).to_raise(Net::ReadTimeout)
+      stub_request(:post, url).to_raise(Net::OpenTimeout)
       slept = []
       allow(retrying_client).to receive(:sleep) { |duration| slept << duration }
 
@@ -281,7 +270,7 @@ RSpec.describe Clicksign::JsonApi::BulkOperationsClient do
     end
 
     it 'uses RetryBackoff.delay for the sleep duration' do
-      stub_request(:post, url).to_raise(Net::ReadTimeout)
+      stub_request(:post, url).to_raise(Net::OpenTimeout)
       allow(Clicksign::RetryBackoff).to receive(:delay).with(1).and_return(0.5)
       allow(Clicksign::RetryBackoff).to receive(:delay).with(2).and_return(1.0)
 

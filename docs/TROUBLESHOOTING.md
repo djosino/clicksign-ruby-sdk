@@ -131,7 +131,7 @@ Fluxo correto: draft → documento → signatário → requirements → `update(
 
 **O que fazer:**
 
-- Configure `max_retries` e monitore `Clicksign.on_retry`.
+- Configure `max_retries` e monitore `Clicksign.on_retry`. `POST`/`PATCH` não são repetidos em 5xx: consulte o recurso antes de reenviar.
 - Se persistir, abra suporte com `e.request_id` e horário da falha.
 
 ---
@@ -243,7 +243,7 @@ Ver [02-bulk-requirements](examples/02-bulk-requirements.md).
 |-----------|----------------|
 | `max_retries` | `> 0` (padrão já é 3) |
 | Tipo de erro | `ServerError`, `RateLimitError`, `TimeoutError` |
-| Client | Resources usam `Client`; `BulkOperationsClient` retenta os três tipos (ambos publicam hooks `:request`/`:error`) |
+| Verbo | `POST`/`PATCH` só repetem em 429 ou conexão não aberta; timeout de leitura e 5xx não são repetidos |
 | `ValidationError` | Nunca retenta (corrigir payload) |
 
 ---

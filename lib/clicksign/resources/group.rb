@@ -7,13 +7,15 @@ module Clicksign
 
       def self.add_users(group_id, user_ids)
         data = Array(user_ids).map { |id| { type: 'users', id: id } }
-        client.post("/groups/#{group_id}/relationships/users", body: { data: data })
+        path = "/groups/#{PathSegment.encode(group_id)}/relationships/users"
+        client.post(path, body: { data: data })
         nil
       end
 
       def self.remove_users(group_id, user_ids)
         data = Array(user_ids).map { |id| { type: 'users', id: id } }
-        client.delete("/groups/#{group_id}/relationships/users", body: { data: data })
+        path = "/groups/#{PathSegment.encode(group_id)}/relationships/users"
+        client.delete(path, body: { data: data })
         nil
       end
     end

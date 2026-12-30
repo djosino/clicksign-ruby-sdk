@@ -15,7 +15,7 @@ module Clicksign
 
       def update(**attributes)
         raw = self.class.client.put(
-          "#{base_path}/#{@id}",
+          "#{base_path}/#{PathSegment.encode(@id)}",
           body: JsonApi::Serializer.dump(
             type: self.class.resource_type, id: @id, attributes: attributes,
           ),

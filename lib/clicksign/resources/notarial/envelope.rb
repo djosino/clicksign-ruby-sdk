@@ -20,7 +20,7 @@ module Clicksign
         # envelope.update(status: 'running') via PATCH, que é o caminho
         # recomendado e suportado por todos os ambientes.
         def self.activate(id)
-          raw    = client.post("#{endpoint}/#{id}/activate", body: {})
+          raw    = client.post("#{endpoint}/#{PathSegment.encode(id)}/activate", body: {})
           parsed = JsonApi::Parser.parse(raw)
           build_instance(parsed[:data].first)
         end
@@ -63,7 +63,7 @@ module Clicksign
               email_customization
           end
           body = { data: { type: 'notifications', attributes: attributes } }
-          client.post("#{endpoint}/#{id}/notifications", body: body)
+          client.post("#{endpoint}/#{PathSegment.encode(id)}/notifications", body: body)
           nil
         end
 

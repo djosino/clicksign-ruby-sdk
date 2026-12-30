@@ -146,14 +146,9 @@ client_a.get('/envelopes', params: { 'filter[status]' => 'draft' })
 
 ---
 
-## Bulk requirements e config global
+## Bulk requirements
 
-`BulkRequirement.create` chama `Clicksign.bulk_operations_client`, montado na **config global**. Em multi-tenant:
-
-- defina `max_retries` / timeouts no `Clicksign.configure` do processo, **ou**
-- execute bulk apenas dentro de jobs já isolados por tenant, com política global aceitável para todos.
-
-Resources normais (envelope, document, signer) respeitam o `use` do tenant; bulk é a exceção que usa o client global memoizado.
+`BulkRequirement.create` respeita o `use`: dentro do bloco, usa o token, a URL, os timeouts e o `max_retries` do service. Fora dele, usa `Clicksign.bulk_operations_client`, montado na config global.
 
 ---
 

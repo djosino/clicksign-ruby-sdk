@@ -48,17 +48,22 @@ flowchart TB
 
 ## Diagrama — bulk requirements
 
-`BulkRequirement` **não** passa pelo thread-local do `Services`; usa o client global memoizado:
+`BulkRequirement` segue a mesma resolução dos resources: dentro de `Services#use`, usa o client de bulk do service; fora dele, o client de bulk global memoizado.
 
 ```mermaid
 flowchart LR
   BR[BulkRequirement.create]
   OPS[JsonApi::Operations::BulkRequirement]
+  TL{Services#use ativo?}
+  SBOC[Client#bulk_operations_client]
   BOC[Clicksign.bulk_operations_client]
   API[(POST .../bulk_requirements)]
 
   BR --> OPS
-  BR --> BOC
+  BR --> TL
+  TL -->|sim| SBOC
+  TL -->|não| BOC
+  SBOC --> API
   BOC --> API
   API --> ARP[AtomicResultsParser]
   ARP --> RSP[BulkRequirement::Response]
@@ -97,8 +102,9 @@ flowchart TB
 | Config | `configuration.rb` | `api_key`, `environment`, timeouts, `max_retries`, `logger` |
 | Multi-conta | `services.rb` | `Services#use` → thread-local client |
 | HTTP | `client.rb` | GET/POST/PATCH/DELETE, retry, instrumentação |
-| Bulk HTTP | `json_api/bulk_operations_client.rb` | POST atomic; retry só em timeout |
+| Bulk HTTP | `json_api/bulk_operations_client.rb` | POST atomic; retry só em 429 ou conexão não aberta |
 | Backoff | `retry_backoff.rb` | Exponential + full jitter |
+| Política de retry | `retry_policy.rb` | O que pode ser repetido (`POST`/`PATCH` restritos) |
 | Resources | `resource.rb`, `resources/**` | CRUD, `QueryProxy`, paginação |
 | JSON:API | `serializer.rb`, `parser.rb`, `query_builder.rb` | Payload e filtros |
 | Bulk ops | `operations/bulk_requirement.rb`, `atomic_results_parser.rb` | Montagem e parse de slots |
@@ -119,7 +125,7 @@ flowchart TB
 
 ---
 
-## Retry e instrumentação (só no `Client`)
+## Retry e instrumentação
 
 ```mermaid
 sequenceDiagram
@@ -129,7 +135,7 @@ sequenceDiagram
   participant API as API
 
   C->>API: tentativa N
-  alt 5xx / 429 / timeout e retryable
+  alt falha transitória, seguro repetir e tentativas restantes
     API-->>C: erro
     C->>I: publish :request
     C->>I: publish :error
@@ -143,7 +149,18 @@ sequenceDiagram
   end
 ```
 
-`BulkOperationsClient` usa os mesmos hooks (`RequestInstrumentation`); retry automático apenas em `TimeoutError` (não em 5xx/429).
+O que é seguro repetir (`RetryPolicy`), igual em `Client` e `BulkOperationsClient`:
+
+| Falha | `GET`, `PUT`, `DELETE` | `POST`, `PATCH` |
+|-------|------------------------|-----------------|
+| 429 | repete | repete |
+| Conexão não aberta (`Net::OpenTimeout`, `ECONNREFUSED`) | repete | repete |
+| Timeout de leitura ou escrita | repete | não repete |
+| 5xx | repete | não repete |
+
+O `Net::HTTP` ainda reenvia uma vez `GET`, `PUT` e `DELETE` em algumas falhas de rede, fora da contagem de `max_retries` e dos hooks.
+
+Diferenças do `BulkOperationsClient`: o backoff não considera `Retry-After`, e `Net::WriteTimeout` não é convertido em `Clicksign::TimeoutError`.
 
 ---
 

@@ -51,8 +51,8 @@ module Clicksign
           ops = JsonApi::Operations::BulkRequirement.new
           yield ops
 
-          raw = Clicksign.bulk_operations_client.post(
-            "/envelopes/#{envelope_id}/bulk_requirements",
+          raw = bulk_client.post(
+            "/envelopes/#{PathSegment.encode(envelope_id)}/bulk_requirements",
             body: ops.to_h,
           )
 
@@ -65,6 +65,12 @@ module Clicksign
             ),
           )
         end
+
+        def self.bulk_client
+          scoped = Thread.current[:clicksign_client]
+          scoped ? scoped.bulk_operations_client : Clicksign.bulk_operations_client
+        end
+        private_class_method :bulk_client
       end
     end
   end

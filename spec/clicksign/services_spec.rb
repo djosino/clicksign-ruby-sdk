@@ -87,4 +87,47 @@ RSpec.describe Clicksign::Services do
       end
     end
   end
+
+  context 'with bulk requirements' do
+    let(:base_url) { JsonApiFixtures::BASE_URL }
+    let(:url) do
+      "#{base_url}/envelopes/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/bulk_requirements"
+    end
+    let(:service) { described_class.new(api_key: 'service-token', base_url: base_url) }
+
+    before do
+      stub_request(:post, url).to_return(body: { 'atomic:results' => [] }.to_json)
+    end
+
+    def create_bulk
+      Clicksign::Resources::Notarial::BulkRequirement.create(
+        envelope_id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      ) { nil }
+    end
+
+    def with_token(token)
+      a_request(:post, url).with(headers: { 'Authorization' => token })
+    end
+
+    it 'uses the service token inside use' do
+      service.use { create_bulk }
+
+      expect(with_token('service-token')).to have_been_made
+      expect(with_token('test-token')).not_to have_been_made
+    end
+
+    it 'goes back to the global token after the block' do
+      service.use { create_bulk }
+      create_bulk
+
+      expect(with_token('test-token')).to have_been_made.once
+    end
+
+    it 'applies the service max_retries' do
+      stub_request(:post, url).to_return(status: 500)
+
+      expect { service.use { create_bulk } }.to raise_error(Clicksign::ServerError)
+      expect(with_token('service-token')).to have_been_made.once
+    end
+  end
 end

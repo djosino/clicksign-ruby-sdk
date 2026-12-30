@@ -7,7 +7,8 @@ module Clicksign
         self.resource_type = 'requirements'
 
         def self.retrieve(id, envelope_id:)
-          raw    = client.get("/envelopes/#{envelope_id}/requirements/#{id}")
+          path   = "/envelopes/#{PathSegment.encode(envelope_id)}/requirements"
+          raw    = client.get("#{path}/#{PathSegment.encode(id)}")
           parsed = JsonApi::Parser.parse(raw)
           build_instance(parsed[:data].first, parent_id: envelope_id)
         end
@@ -15,7 +16,7 @@ module Clicksign
         def self.create(envelope_id:, **attributes)
           relationships = attributes.delete(:relationships) || {}
           raw = client.post(
-            "/envelopes/#{envelope_id}/requirements",
+            "/envelopes/#{PathSegment.encode(envelope_id)}/requirements",
             body: JsonApi::Serializer.dump(
               type: resource_type, attributes: attributes, relationships: relationships,
             ),
@@ -33,8 +34,9 @@ module Clicksign
         end
 
         def self.list_related(resource_type, resource_id, **filters)
+          id = PathSegment.encode(resource_id)
           raw = client.get(
-            "/#{resource_type}/#{resource_id}/relationships/requirements",
+            "/#{resource_type}/#{id}/relationships/requirements",
             params: filter_params(**filters),
           )
           parsed = JsonApi::Parser.parse(raw)
@@ -54,7 +56,7 @@ module Clicksign
               'envelope_id is required for Requirement operations'
           end
 
-          "/envelopes/#{eid}/requirements"
+          "/envelopes/#{PathSegment.encode(eid)}/requirements"
         end
 
         def envelope_id

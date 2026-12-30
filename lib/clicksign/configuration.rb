@@ -2,6 +2,8 @@
 
 module Clicksign
   class Configuration
+    include RedactedInspect
+
     ENVIRONMENTS = {
       sandbox: 'https://sandbox.clicksign.com/api/v3',
       production: 'https://app.clicksign.com/api/v3',

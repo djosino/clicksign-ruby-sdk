@@ -112,7 +112,7 @@ end
 |--|----------------------|--------------------------|
 | Chamadas HTTP | 1 por requisito | 1 para N operações |
 | Falha parcial | Exceção por request | `response.failures` por slot |
-| Retry em 5xx / 429 | Sim (`Client`) | Não — só timeout de rede no bulk client |
+| Retry automático do `POST` | 429 ou conexão não aberta | 429 ou conexão não aberta |
 | Bloco obrigatório | Não | Sim (`ArgumentError` sem block) |
 
 ---

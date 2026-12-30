@@ -9,7 +9,7 @@ A gem não depende de APM nem OpenTelemetry. Expõe **hooks leves** (`Clicksign.
 | Evento | Quando dispara | Onde |
 |--------|----------------|------|
 | `:request` | Após cada tentativa HTTP (sucesso ou erro HTTP) | `Client`, `BulkOperationsClient` |
-| `:retry` | Antes do `sleep`, quando vai retentar | `Client` (5xx/429/timeout), `BulkOperationsClient` (timeout) |
+| `:retry` | Antes do `sleep`, quando vai retentar | `Client` e `BulkOperationsClient`; em `POST`/`PATCH`, só em 429 ou conexão não aberta |
 | `:error` | Quando uma exceção `Clicksign::Error` (ou `TimeoutError`) será relançada | `Client`, `BulkOperationsClient` |
 
 > Webhooks de **entrada** (seu controller) não passam por esses hooks — só chamadas de saída à API.
